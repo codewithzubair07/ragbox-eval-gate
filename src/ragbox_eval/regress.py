@@ -29,8 +29,7 @@ def _in_memory_reference_baseline(
         return load_baseline(baseline_path), str(baseline_path)
 
     per_q = {
-        q.question_id: {"hit": 1.0, "rank": 1, "score": 1.0, "ndcg_at_k": 1.0}
-        for q in questions
+        q.question_id: {"hit": 1.0, "rank": 1, "score": 1.0, "ndcg_at_k": 1.0} for q in questions
     }
     synthetic: dict[str, Any] = {
         "metrics": {
@@ -59,9 +58,7 @@ def run_regression_demo(
         raise ValueError(f"Unknown document ID for --corrupt-doc: {corrupt_doc_id}")
 
     run_id = uuid.uuid4().hex[:8]
-    temp_collections = {
-        doc.collection: f"eval-regress-{run_id}-{doc.collection}" for doc in corpus
-    }
+    temp_collections = {doc.collection: f"eval-regress-{run_id}-{doc.collection}" for doc in corpus}
     temp_doc_ids = {doc.doc_id: f"regress-{run_id}--{doc.doc_id}" for doc in corpus}
 
     uploaded_ids: list[str] = []
@@ -69,9 +66,7 @@ def run_regression_demo(
         for doc in corpus:
             temp_id = temp_doc_ids[doc.doc_id]
             temp_col = temp_collections[doc.collection]
-            content = (
-                UNRELATED_REGRESSION_TEXT if doc.doc_id == corrupt_doc_id else doc.content
-            )
+            content = UNRELATED_REGRESSION_TEXT if doc.doc_id == corrupt_doc_id else doc.content
             client.upsert_document(
                 doc_id=temp_id,
                 content=content,

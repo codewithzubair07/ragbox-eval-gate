@@ -88,9 +88,7 @@ def _render_retrieval_section(retrieval: dict[str, Any], heading: str) -> list[s
         lines.append("")
 
     failures = [
-        q
-        for q in retrieval.get("per_question", [])
-        if isinstance(q, dict) and not q.get("passed")
+        q for q in retrieval.get("per_question", []) if isinstance(q, dict) and not q.get("passed")
     ]
     lines.append("### Failures by Question")
     lines.append("")

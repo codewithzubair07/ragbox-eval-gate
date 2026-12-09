@@ -7,7 +7,12 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from ragbox_eval.baseline import compare_baseline, load_baseline, save_baseline
+from ragbox_eval.baseline import (
+    BaselineComparison,
+    compare_baseline,
+    load_baseline,
+    save_baseline,
+)
 from ragbox_eval.client import RagBoxApiError, RagBoxClient
 from ragbox_eval.config import load_config
 from ragbox_eval.corpus import load_corpus, load_questions
@@ -112,6 +117,7 @@ def _cmd_run(
     questions = load_questions(questions_path)
     summary = evaluate_retrieval(client=client, questions=questions, top_k=top_k)
 
+    comparison: BaselineComparison | None = None
     comparison_dict: dict[str, object] | None = None
     exit_code = 0
     error_note: str | None = None
@@ -157,11 +163,11 @@ def _cmd_run(
         print(f"FAIL: {error_note}", file=sys.stderr)
         return 1
 
-    assert comparison_dict is not None
+    assert comparison is not None
     if exit_code == 0:
         print(f"PASS: all metrics within tolerance ({tolerance}) of {baseline_path}")
     else:
-        failing = [c["metric"] for c in comparison_dict["checks"] if not c["passed"]]  # type: ignore[index]
+        failing = [c.metric for c in comparison.checks if not c.passed]
         print(f"FAIL: regression detected on {failing} (tolerance={tolerance})", file=sys.stderr)
     return exit_code
 
