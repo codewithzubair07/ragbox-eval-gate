@@ -51,7 +51,7 @@ def test_percentile() -> None:
 def test_evaluate_retrieval_with_responses_mock() -> None:
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={
             "results": [
                 {"documentId": "eval-a--01-deploy-prod", "chunkIndex": 0, "score": 0.91},
@@ -63,7 +63,7 @@ def test_evaluate_retrieval_with_responses_mock() -> None:
     )
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={
             "results": [
                 {"documentId": "eval-b--99-other", "chunkIndex": 0, "score": 0.70},
@@ -74,7 +74,7 @@ def test_evaluate_retrieval_with_responses_mock() -> None:
         status=200,
     )
 
-    client = RagBoxClient("http://ragbox.test", token="secret-token-value")
+    client = RagBoxClient("https://ragbox.test", token="secret-token-value")
     questions = [
         EvalQuestion("q1", "eval-a", "How long is canary?", ["eval-a--01-deploy-prod"]),
         EvalQuestion("q2", "eval-b", "Domestic meal cap?", ["eval-b--01-travel-domestic"]),

@@ -1,5 +1,8 @@
 name: ragbox-eval-gate
 
+permissions:
+  contents: read
+
 on:
   push:
   pull_request:
@@ -26,12 +29,19 @@ jobs:
         run: python -m pip install -e ".[dev]"
       - name: Lint with ruff
         run: ruff check src tests
+      - name: Check formatting with ruff
+        run: ruff format --check src tests
+      - name: Type-check with mypy
+        run: mypy
       - name: Run unit tests
         run: pytest -v
 
   live-eval:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    concurrency:
+      group: live-eval-${{ github.ref }}
+      cancel-in-progress: false
     env:
       RAGBOX_URL: ${{ secrets.RAGBOX_URL }}
       RAGBOX_TOKEN: ${{ secrets.RAGBOX_TOKEN }}
@@ -51,11 +61,15 @@ jobs:
       - name: Seed corpus
         run: ragbox-eval seed
       - name: Run retrieval gate
-        run: ragbox-eval run --tolerance "${{ inputs.tolerance }}"
+        env:
+          EVAL_TOLERANCE: ${{ inputs.tolerance }}
+        run: ragbox-eval run --tolerance "$EVAL_TOLERANCE"
       - name: Run leak checks
-        run: ragbox-eval leak
+        run: ragbox-eval leak --yes
       - name: Run latency benchmark
-        run: ragbox-eval latency --sample "${{ inputs.sample }}"
+        env:
+          EVAL_SAMPLE: ${{ inputs.sample }}
+        run: ragbox-eval latency --sample "$EVAL_SAMPLE"
       - name: Upload evaluation reports
         if: always()
         uses: actions/upload-artifact@v4

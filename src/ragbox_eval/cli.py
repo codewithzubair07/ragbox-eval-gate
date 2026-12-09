@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -13,12 +14,13 @@ from ragbox_eval.baseline import (
     load_baseline,
     save_baseline,
 )
-from ragbox_eval.client import RagBoxApiError, RagBoxClient
+from ragbox_eval.client import RagBoxApiError, RagBoxClient, is_local_url
 from ragbox_eval.config import load_config
 from ragbox_eval.corpus import load_corpus, load_questions
 from ragbox_eval.latency import run_latency_benchmark
 from ragbox_eval.leak import run_leak_tests
 from ragbox_eval.metrics import evaluate_retrieval
+from ragbox_eval.regress import DEFAULT_CORRUPT_DOC_ID, run_regression_demo
 from ragbox_eval.report import write_reports
 
 
@@ -31,6 +33,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "--url",
         default=None,
         help="Override RAGBOX_URL (default: http://localhost:8080).",
+    )
+    parser.add_argument(
+        "--insecure",
+        action="store_true",
+        default=False,
+        help="Allow sending bearer tokens over plain http:// to non-local hosts.",
     )
     parser.add_argument(
         "--corpus-dir",
@@ -76,11 +84,41 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     ub_p.add_argument("--top-k", type=int, default=5, help="Top-K chunks to request (default: 5).")
 
-    sub.add_parser("leak", help="Run collection-restriction and permission leak checks.")
+    leak_p = sub.add_parser("leak", help="Run collection-restriction and permission leak checks.")
+    leak_p.add_argument(
+        "--yes",
+        "-y",
+        action="store_true",
+        default=False,
+        help="Confirm creating temporary tokens, users, and documents on the target server.",
+    )
+    leak_p.add_argument(
+        "--strict",
+        action="store_true",
+        default=False,
+        help="Exit 1 if any leak check is skipped.",
+    )
 
     lat_p = sub.add_parser("latency", help="Sample /api/v1/query and report p50/p95 latencies.")
     lat_p.add_argument("--sample", type=int, default=5, help="Number of questions to query (5).")
     lat_p.add_argument("--top-k", type=int, default=5, help="Top-K chunks to request (default: 5).")
+
+    reg_p = sub.add_parser(
+        "regress",
+        help="Seed clean temp collections, corrupt one doc, and verify regression gate fails.",
+    )
+    reg_p.add_argument(
+        "--corrupt-doc",
+        default=DEFAULT_CORRUPT_DOC_ID,
+        help=f"Document ID to corrupt during regression demo (default: {DEFAULT_CORRUPT_DOC_ID}).",
+    )
+    reg_p.add_argument("--top-k", type=int, default=5, help="Top-K chunks to request (default: 5).")
+    reg_p.add_argument(
+        "--tolerance",
+        type=float,
+        default=0.05,
+        help="Allowed drop below clean reference before failing (default: 0.05).",
+    )
 
     return parser
 
@@ -103,6 +141,64 @@ def _cmd_seed(client: RagBoxClient, corpus_dir: Path, source: str) -> int:
             f"chunks={resp.get('chunks', '?')})"
         )
     print(f"Seeded {len(docs)} documents under source='{source}': {counts}")
+    return 0
+
+
+def _cmd_regress(
+    client: RagBoxClient,
+    corpus_dir: Path,
+    questions_path: Path,
+    output_dir: Path,
+    corrupt_doc_id: str,
+    top_k: int,
+    tolerance: float,
+) -> int:
+    corpus = load_corpus(corpus_dir)
+    questions = load_questions(questions_path)
+    result = run_regression_demo(
+        client=client,
+        corpus=corpus,
+        questions=questions,
+        corrupt_doc_id=corrupt_doc_id,
+        top_k=top_k,
+        tolerance=tolerance,
+    )
+    payload = {
+        "top_k": result.summary.top_k,
+        "question_count": result.summary.question_count,
+        "corrupt_doc_id": result.corrupt_doc_id,
+        "reference_metrics": result.reference_summary.metrics_dict(),
+        "metrics": result.summary.metrics_dict(),
+        "baseline_comparison": result.comparison.to_dict(),
+        "per_question": [r.to_dict() for r in result.summary.per_question],
+        "cleanup_warnings": result.cleanup_warnings,
+    }
+    write_reports(
+        output_dir=output_dir,
+        target_url=client.base_url,
+        section="regress",
+        payload=payload,
+    )
+    for warning in result.cleanup_warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+
+    m = result.summary.metrics_dict()
+    ref_m = result.reference_summary.metrics_dict()
+    print(
+        f"Regress@{top_k} (corrupted={result.corrupt_doc_id}): "
+        f"hit@k {ref_m['hit_at_k']:.4f}->{m['hit_at_k']:.4f}, "
+        f"MRR {ref_m['mrr']:.4f}->{m['mrr']:.4f}, "
+        f"nDCG@k {ref_m['ndcg_at_k']:.4f}->{m['ndcg_at_k']:.4f}"
+    )
+    dropped = [q.question_id for q in result.comparison.worsened_questions]
+    if not result.comparison.passed:
+        failing = [c.metric for c in result.comparison.checks if not c.passed]
+        print(
+            f"FAIL: regression detected on {failing}; dropped questions: {dropped}",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"PASS: regression demo within tolerance ({tolerance}); dropped questions: {dropped}")
     return 0
 
 
@@ -178,6 +274,13 @@ def _cmd_update_baseline(
     baseline_path: Path,
     top_k: int,
 ) -> int:
+    ci_value = os.environ.get("CI", "").strip()
+    if ci_value and ci_value.lower() not in {"0", "false"}:
+        print(
+            "Refusing to run `update-baseline` when CI environment variable is set.",
+            file=sys.stderr,
+        )
+        return 1
     questions = load_questions(questions_path)
     summary = evaluate_retrieval(client=client, questions=questions, top_k=top_k)
     saved = save_baseline(baseline_path, summary)
@@ -194,9 +297,20 @@ def _cmd_leak(
     corpus_dir: Path,
     output_dir: Path,
     source: str,
+    yes: bool = False,
+    strict: bool = False,
 ) -> int:
+    if not yes:
+        target_kind = "loopback" if is_local_url(client.base_url) else "non-local"
+        print(
+            f"Refusing to run `leak` against {target_kind} target '{client.base_url}' without "
+            "--yes: `leak` creates temporary tokens, users, and documents on the target server.",
+            file=sys.stderr,
+        )
+        return 1
+
     corpus = load_corpus(corpus_dir)
-    result = run_leak_tests(admin_client=client, corpus=corpus, source=source)
+    result = run_leak_tests(admin_client=client, corpus=corpus, source=source, strict=strict)
     write_reports(
         output_dir=output_dir,
         target_url=client.base_url,
@@ -205,6 +319,14 @@ def _cmd_leak(
     )
     for chk in result.checks:
         print(f"[{chk.status.upper()}] {chk.name}: {chk.detail}")
+    for warning in result.cleanup_warnings:
+        print(f"WARNING: {warning}", file=sys.stderr)
+    if strict and any(c.status == "skipped" for c in result.checks):
+        skipped_names = [c.name for c in result.checks if c.status == "skipped"]
+        print(
+            f"FAIL: --strict enabled and check(s) skipped: {skipped_names}",
+            file=sys.stderr,
+        )
     return 0 if result.passed else 1
 
 
@@ -246,11 +368,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
     config = load_config(base_url=args.url)
-    client = RagBoxClient(
-        base_url=config.base_url,
-        token=config.token,
-        timeout_s=config.timeout_s,
-    )
+    try:
+        client = RagBoxClient(
+            base_url=config.base_url,
+            token=config.token,
+            timeout_s=config.timeout_s,
+            insecure=args.insecure,
+        )
+    except ValueError as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 1
 
     try:
         if args.command == "seed":
@@ -267,9 +394,26 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "update-baseline":
             return _cmd_update_baseline(client, args.questions, args.baseline, args.top_k)
         if args.command == "leak":
-            return _cmd_leak(client, args.corpus_dir, args.output_dir, config.source)
+            return _cmd_leak(
+                client,
+                args.corpus_dir,
+                args.output_dir,
+                config.source,
+                yes=args.yes,
+                strict=args.strict,
+            )
         if args.command == "latency":
             return _cmd_latency(client, args.questions, args.output_dir, args.sample, args.top_k)
+        if args.command == "regress":
+            return _cmd_regress(
+                client,
+                args.corpus_dir,
+                args.questions,
+                args.output_dir,
+                args.corrupt_doc,
+                args.top_k,
+                args.tolerance,
+            )
         parser.error(f"Unknown command: {args.command}")
     except RagBoxApiError as exc:
         print(f"API error: {exc}", file=sys.stderr)

@@ -112,6 +112,16 @@ def _render_retrieval_section(retrieval: dict[str, Any], heading: str) -> list[s
     return lines
 
 
+def _render_cleanup_warnings(warnings: Any) -> list[str]:
+    if not isinstance(warnings, list) or not warnings:
+        return []
+    lines = ["### Cleanup Warnings", ""]
+    for warning in warnings:
+        lines.append(f"- {warning}")
+    lines.append("")
+    return lines
+
+
 def render_markdown(report: dict[str, Any]) -> str:
     """Render report.md from the structured report dictionary."""
     lines: list[str] = [
@@ -129,6 +139,7 @@ def render_markdown(report: dict[str, Any]) -> str:
     regress = report.get("regress")
     if isinstance(regress, dict):
         lines.extend(_render_retrieval_section(regress, "Regression Demo (`regress`)"))
+        lines.extend(_render_cleanup_warnings(regress.get("cleanup_warnings")))
 
     leak = report.get("leak")
     if isinstance(leak, dict):
@@ -141,10 +152,24 @@ def render_markdown(report: dict[str, Any]) -> str:
                 "|---|---|---|",
             ]
         )
-        for chk in leak.get("checks", []):
+        checks = leak.get("checks", [])
+        for chk in checks:
             detail = str(chk.get("detail", "")).replace("|", "\\|")
             lines.append(f"| {chk.get('name')} | {chk.get('status')} | {detail} |")
         lines.append("")
+
+        skipped = [
+            chk for chk in checks if isinstance(chk, dict) and chk.get("status") == "skipped"
+        ]
+        if skipped:
+            strict_note = " (strict mode: failing gate)" if leak.get("strict") else ""
+            lines.append(f"### Skipped Checks{strict_note}")
+            lines.append("")
+            for chk in skipped:
+                lines.append(f"- **{chk.get('name')}**: {chk.get('detail')}")
+            lines.append("")
+
+        lines.extend(_render_cleanup_warnings(leak.get("cleanup_warnings")))
 
     latency = report.get("latency")
     if isinstance(latency, dict):

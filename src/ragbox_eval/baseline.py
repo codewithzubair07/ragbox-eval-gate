@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -72,9 +74,8 @@ class BaselineComparison:
         }
 
 
-def save_baseline(path: Path, summary: RetrievalSummary) -> dict[str, Any]:
-    """Write aggregate and per-question retrieval scores to baseline JSON."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+def summary_to_baseline_dict(summary: RetrievalSummary) -> dict[str, Any]:
+    """Build baseline payload dictionary from a RetrievalSummary."""
     per_question: dict[str, dict[str, Any]] = {}
     for item in summary.per_question:
         per_question[item.question_id] = {
@@ -84,14 +85,36 @@ def save_baseline(path: Path, summary: RetrievalSummary) -> dict[str, Any]:
             "ndcg_at_k": round(item.ndcg_at_k, 6),
         }
 
-    payload: dict[str, Any] = {
+    return {
         "updated_at": datetime.now(UTC).isoformat(),
         "top_k": summary.top_k,
         "question_count": summary.question_count,
         "metrics": summary.metrics_dict(),
         "per_question": per_question,
     }
-    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def save_baseline(path: Path, summary: RetrievalSummary) -> dict[str, Any]:
+    """Write aggregate and per-question retrieval scores atomically to baseline JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = summary_to_baseline_dict(summary)
+    content = json.dumps(payload, indent=2) + "\n"
+
+    fd, tmp_name = tempfile.mkstemp(
+        dir=path.parent,
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+    )
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(content)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_path, path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
     return payload
 
 
