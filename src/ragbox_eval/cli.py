@@ -364,64 +364,6 @@ def _cmd_latency(
     return 0
 
 
-def _cmd_regress(
-    client: RagBoxClient,
-    corpus_dir: Path,
-    questions_path: Path,
-    output_dir: Path,
-    corrupt_doc_id: str,
-    top_k: int,
-    tolerance: float,
-) -> int:
-    corpus = load_corpus(corpus_dir)
-    questions = load_questions(questions_path)
-    result = run_regression_demo(
-        client=client,
-        corpus=corpus,
-        questions=questions,
-        corrupt_doc_id=corrupt_doc_id,
-        top_k=top_k,
-        tolerance=tolerance,
-    )
-    payload = {
-        "top_k": result.summary.top_k,
-        "question_count": result.summary.question_count,
-        "corrupt_doc_id": result.corrupt_doc_id,
-        "reference_metrics": result.reference_summary.metrics_dict(),
-        "metrics": result.summary.metrics_dict(),
-        "baseline_comparison": result.comparison.to_dict(),
-        "per_question": [r.to_dict() for r in result.summary.per_question],
-        "cleanup_warnings": result.cleanup_warnings,
-    }
-    write_reports(
-        output_dir=output_dir,
-        target_url=client.base_url,
-        section="regress",
-        payload=payload,
-    )
-    for warning in result.cleanup_warnings:
-        print(f"WARNING: {warning}", file=sys.stderr)
-
-    m = result.summary.metrics_dict()
-    ref_m = result.reference_summary.metrics_dict()
-    print(
-        f"Regress@{top_k} (corrupted={result.corrupt_doc_id}): "
-        f"hit@k {ref_m['hit_at_k']:.4f}->{m['hit_at_k']:.4f}, "
-        f"MRR {ref_m['mrr']:.4f}->{m['mrr']:.4f}, "
-        f"nDCG@k {ref_m['ndcg_at_k']:.4f}->{m['ndcg_at_k']:.4f}"
-    )
-    dropped = [q.question_id for q in result.comparison.worsened_questions]
-    if not result.comparison.passed:
-        failing = [c.metric for c in result.comparison.checks if not c.passed]
-        print(
-            f"FAIL: regression detected on {failing}; dropped questions: {dropped}",
-            file=sys.stderr,
-        )
-        return 1
-    print(f"PASS: regression demo within tolerance ({tolerance}); dropped questions: {dropped}")
-    return 0
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _build_parser()
     args = parser.parse_args(argv)
