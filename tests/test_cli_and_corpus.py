@@ -33,7 +33,7 @@ def test_cli_seed_upserts_with_eval_source(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("RAGBOX_URL", "http://ragbox.test")
+    monkeypatch.setenv("RAGBOX_URL", "https://ragbox.test")
     monkeypatch.setenv("RAGBOX_TOKEN", "seed-token")
 
     corpus_dir = tmp_path / "corpus"
@@ -44,13 +44,13 @@ def test_cli_seed_upserts_with_eval_source(
 
     responses.add(
         responses.PUT,
-        "http://ragbox.test/api/v1/documents/eval-a--doc1",
+        "https://ragbox.test/api/v1/documents/eval-a--doc1",
         json={"documentId": "eval-a--doc1", "chunks": 1, "action": "created"},
         status=201,
     )
     responses.add(
         responses.PUT,
-        "http://ragbox.test/api/v1/documents/eval-b--doc2",
+        "https://ragbox.test/api/v1/documents/eval-b--doc2",
         json={"documentId": "eval-b--doc2", "chunks": 1, "action": "updated"},
         status=200,
     )
@@ -69,7 +69,7 @@ def test_cli_latency_reports_p50_and_p95(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("RAGBOX_URL", "http://ragbox.test")
+    monkeypatch.setenv("RAGBOX_URL", "https://ragbox.test")
     monkeypatch.setenv("RAGBOX_TOKEN", "query-token")
 
     q_file = tmp_path / "questions.yaml"
@@ -89,7 +89,7 @@ def test_cli_latency_reports_p50_and_p95(
 
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/query",
+        "https://ragbox.test/api/v1/query",
         json={
             "answer": "Ans 1",
             "contexts": [],
@@ -105,7 +105,7 @@ def test_cli_latency_reports_p50_and_p95(
     )
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/query",
+        "https://ragbox.test/api/v1/query",
         json={
             "answer": "Ans 2",
             "contexts": [],

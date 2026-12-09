@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
+from unittest.mock import patch
 
 import pytest
 import responses
@@ -81,7 +83,7 @@ def test_cli_run_gate_pass_and_fail_without_leaking_secrets(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     secret_token = "rat_super_secret_do_not_log"
-    monkeypatch.setenv("RAGBOX_URL", "http://ragbox.test")
+    monkeypatch.setenv("RAGBOX_URL", "https://ragbox.test")
     monkeypatch.setenv("RAGBOX_TOKEN", secret_token)
 
     q_file = tmp_path / "questions.yaml"
@@ -105,13 +107,13 @@ def test_cli_run_gate_pass_and_fail_without_leaking_secrets(
     # First run: both questions hit rank 1 -> PASS
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={"results": [{"documentId": "eval-a--01-deploy-prod", "chunkIndex": 0, "score": 0.9}]},
         status=200,
     )
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={
             "results": [{"documentId": "eval-b--01-travel-domestic", "chunkIndex": 0, "score": 0.9}]
         },
@@ -137,13 +139,13 @@ def test_cli_run_gate_pass_and_fail_without_leaking_secrets(
     # Second run: q2 misses -> hit@k drops to 0.5 -> FAIL (exit 1)
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={"results": [{"documentId": "eval-a--01-deploy-prod", "chunkIndex": 0, "score": 0.9}]},
         status=200,
     )
     responses.add(
         responses.POST,
-        "http://ragbox.test/api/v1/search",
+        "https://ragbox.test/api/v1/search",
         json={"results": [{"documentId": "eval-b--99-wrong", "chunkIndex": 0, "score": 0.4}]},
         status=200,
     )
@@ -171,3 +173,67 @@ def test_cli_run_gate_pass_and_fail_without_leaking_secrets(
     parsed = json.loads(report_json)
     assert parsed["retrieval"]["baseline_comparison"]["passed"] is False
     assert "q2" in report_md
+
+
+@responses.activate
+def test_cli_update_baseline_refuses_in_ci(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.setenv("RAGBOX_URL", "https://ragbox.test")
+    monkeypatch.setenv("RAGBOX_TOKEN", "baseline-token")
+    monkeypatch.setenv("CI", "true")
+
+    q_file = tmp_path / "questions.yaml"
+    q_file.write_text(
+        """questions:
+  - id: q1
+    collection: eval-a
+    question: "Canary?"
+    expected_doc_ids: ["eval-a--01-deploy-prod"]
+""",
+        encoding="utf-8",
+    )
+    baseline_file = tmp_path / "baseline.json"
+    rc = main(["--questions", str(q_file), "--baseline", str(baseline_file), "update-baseline"])
+    assert rc == 1
+    assert not baseline_file.exists()
+    assert len(responses.calls) == 0
+    assert "CI" in capsys.readouterr().err
+
+
+def test_save_baseline_writes_atomically_with_os_replace(tmp_path: Path) -> None:
+    baseline_path = tmp_path / "baseline.json"
+    summary = _make_summary(0.9, 0.85, 0.8, 0.82, rank=1, score=0.9)
+
+    replace_calls: list[tuple[Path, Path]] = []
+    real_replace = os.replace
+
+    def tracking_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        src_p = Path(src)
+        dst_p = Path(dst)
+        assert src_p.parent == dst_p.parent
+        assert src_p.exists()
+        replace_calls.append((src_p, dst_p))
+        real_replace(src, dst)
+
+    with patch("ragbox_eval.baseline.os.replace", side_effect=tracking_replace):
+        save_baseline(baseline_path, summary)
+
+    assert len(replace_calls) == 1
+    assert baseline_path.is_file()
+    leftovers = [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+    assert leftovers == []
+
+    # Failed replace cleans up temp file and preserves existing baseline.
+    original = baseline_path.read_text(encoding="utf-8")
+    with (
+        patch("ragbox_eval.baseline.os.replace", side_effect=OSError("disk full")),
+        pytest.raises(OSError, match="disk full"),
+    ):
+        save_baseline(baseline_path, summary)
+
+    assert baseline_path.read_text(encoding="utf-8") == original
+    leftovers_after_err = [p for p in tmp_path.iterdir() if p.name.endswith(".tmp")]
+    assert leftovers_after_err == []
