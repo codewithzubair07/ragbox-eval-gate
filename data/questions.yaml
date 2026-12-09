@@ -1,0 +1,152 @@
+questions:
+  # --- eval-a: Engineering & Infrastructure (13 questions) ---
+  - id: q01
+    collection: eval-a
+    question: "How long does canary traffic run during a production deployment before promoting to 100%?"
+    expected_doc_ids: ["eval-a--01-deploy-prod"]
+    category: near-duplicate
+
+  - id: q02
+    collection: eval-a
+    question: "What command rolls back a failing production release if error budget burn passes 2%?"
+    expected_doc_ids: ["eval-a--01-deploy-prod"]
+    category: near-duplicate
+
+  - id: q03
+    collection: eval-a
+    question: "Which automated tests run after pods become ready in staging, and is canary traffic used?"
+    expected_doc_ids: ["eval-a--02-deploy-staging"]
+    category: near-duplicate
+
+  - id: q04
+    collection: eval-a
+    question: "Where should a blocking bug be filed when staging smoke checks fail?"
+    expected_doc_ids: ["eval-a--02-deploy-staging"]
+    category: standard
+
+  - id: q05
+    collection: eval-a
+    question: "How frequently must non-ephemeral service access tokens be rotated?"
+    expected_doc_ids: ["eval-a--03-token-rotation"]
+    category: standard
+
+  - id: q06
+    collection: eval-a
+    question: "Which scopes are allowed for document ingestion tokens instead of full admin access?"
+    expected_doc_ids: ["eval-a--03-token-rotation"]
+    category: paraphrase
+
+  - id: q07
+    collection: eval-a
+    question: "When the embedding model changes, what Redis key prefix must operators clear?"
+    expected_doc_ids: ["eval-a--04-cache-eviction"]
+    category: standard
+
+  - id: q08
+    collection: eval-a
+    question: "How long are query vector embeddings cached and what memory eviction strategy does Redis apply?"
+    expected_doc_ids: ["eval-a--04-cache-eviction"]
+    category: paraphrase
+
+  - id: q09
+    collection: eval-a
+    question: "How quickly must on-call engineers acknowledge a SEV-1 outage and where do they coordinate?"
+    expected_doc_ids: ["eval-a--05-incident-escalation"]
+    category: standard
+
+  - id: q10
+    collection: eval-a
+    question: "What is the deadline for publishing a blameless write-up after resolving a critical outage?"
+    expected_doc_ids: ["eval-a--05-incident-escalation"]
+    category: paraphrase
+
+  - id: q11
+    collection: eval-a
+    question: "Where are PostgreSQL WAL segments archived and how often do recovery drills run?"
+    expected_doc_ids: ["eval-a--06-pgvector-backup"]
+    category: standard
+
+  - id: q12
+    collection: eval-a
+    question: "What HTTP status and headers are returned when a client exceeds 120 requests per minute?"
+    expected_doc_ids: ["eval-a--07-rate-limiter"]
+    category: standard
+
+  - id: q13
+    collection: eval-a
+    question: "Compare Helm deployment steps across production and staging clusters."
+    expected_doc_ids: ["eval-a--01-deploy-prod", "eval-a--02-deploy-staging"]
+    category: multi-doc
+
+  # --- eval-b: Finance & HR Operations (12 questions) ---
+  - id: q14
+    collection: eval-b
+    question: "What is the daily meal allowance for domestic business trips and when is a receipt needed?"
+    expected_doc_ids: ["eval-b--01-travel-domestic"]
+    category: near-duplicate
+
+  - id: q15
+    collection: eval-b
+    question: "How many days in advance must domestic airfare or rail tickets be booked in Navan?"
+    expected_doc_ids: ["eval-b--01-travel-domestic"]
+    category: near-duplicate
+
+  - id: q16
+    collection: eval-b
+    question: "When is business class airfare permitted on international flights?"
+    expected_doc_ids: ["eval-b--02-travel-international"]
+    category: near-duplicate
+
+  - id: q17
+    collection: eval-b
+    question: "How are foreign currency travel receipts converted into USD for reimbursement?"
+    expected_doc_ids: ["eval-b--02-travel-international"]
+    category: paraphrase
+
+  - id: q18
+    collection: eval-b
+    question: "Which tax forms and security audit reports are required before onboarding a new supplier?"
+    expected_doc_ids: ["eval-b--03-vendor-onboarding"]
+    category: paraphrase
+
+  - id: q19
+    collection: eval-b
+    question: "Who approves Net-15 vendor payment terms instead of the standard Net-30 ACH terms?"
+    expected_doc_ids: ["eval-b--03-vendor-onboarding"]
+    category: standard
+
+  - id: q20
+    collection: eval-b
+    question: "How many unused vacation hours can roll over into the next year and when do they expire?"
+    expected_doc_ids: ["eval-b--04-pto-carryover"]
+    category: paraphrase
+
+  - id: q21
+    collection: eval-b
+    question: "Does bereavement leave reduce an employee's PTO carryover balance?"
+    expected_doc_ids: ["eval-b--04-pto-carryover"]
+    category: standard
+
+  - id: q22
+    collection: eval-b
+    question: "By what time must hourly timesheets be submitted in Gusto for semi-monthly payroll?"
+    expected_doc_ids: ["eval-b--05-payroll-cutoff"]
+    category: standard
+
+  - id: q23
+    collection: eval-b
+    question: "What approvals are triggered when a new SaaS subscription costs more than $5,000 annually?"
+    expected_doc_ids: ["eval-b--06-software-procurement"]
+    category: standard
+
+  - id: q24
+    collection: eval-b
+    question: "How much notice is required before an auto-renewing software contract longer than 12 months?"
+    expected_doc_ids: ["eval-b--06-software-procurement"]
+    category: paraphrase
+
+  - id: q25
+    collection: eval-b
+    question: "What is the onboarding budget for a remote workstation and how much is the annual ergonomic refresh?"
+    expected_doc_ids: ["eval-b--07-equipment-stipend"]
+    category: standard

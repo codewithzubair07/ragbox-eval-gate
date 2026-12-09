@@ -1,0 +1,66 @@
+name: ragbox-eval-gate
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      tolerance:
+        description: "Metric drop tolerance below baseline"
+        required: false
+        default: "0.05"
+      sample:
+        description: "Number of questions for latency sampling"
+        required: false
+        default: "5"
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Lint with ruff
+        run: ruff check src tests
+      - name: Run unit tests
+        run: pytest -v
+
+  live-eval:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      RAGBOX_URL: ${{ secrets.RAGBOX_URL }}
+      RAGBOX_TOKEN: ${{ secrets.RAGBOX_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package
+        run: python -m pip install -e .
+      - name: Verify live server config
+        run: |
+          if [ -z "$RAGBOX_URL" ]; then
+            echo "RAGBOX_URL secret must be set for live-eval."
+            exit 1
+          fi
+      - name: Seed corpus
+        run: ragbox-eval seed
+      - name: Run retrieval gate
+        run: ragbox-eval run --tolerance "${{ inputs.tolerance }}"
+      - name: Run leak checks
+        run: ragbox-eval leak
+      - name: Run latency benchmark
+        run: ragbox-eval latency --sample "${{ inputs.sample }}"
+      - name: Upload evaluation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ragbox-eval-report
+          path: |
+            report.json
+            report.md
