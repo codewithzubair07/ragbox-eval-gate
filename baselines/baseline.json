@@ -1,0 +1,163 @@
+{
+  "updated_at": "2026-12-20T07:52:47.227810+00:00",
+  "top_k": 5,
+  "question_count": 25,
+  "metrics": {
+    "hit_at_k": 1.0,
+    "recall_at_k": 1.0,
+    "mrr": 1.0,
+    "ndcg_at_k": 1.0
+  },
+  "per_question": {
+    "q01": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q02": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q03": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q04": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q05": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q06": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q07": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q08": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q09": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q10": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q11": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q12": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q13": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q14": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q15": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.032787,
+      "ndcg_at_k": 1.0
+    },
+    "q16": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.032787,
+      "ndcg_at_k": 1.0
+    },
+    "q17": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.032787,
+      "ndcg_at_k": 1.0
+    },
+    "q18": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q19": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q20": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q21": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q22": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.032787,
+      "ndcg_at_k": 1.0
+    },
+    "q23": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q24": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    },
+    "q25": {
+      "hit": 1.0,
+      "rank": 1,
+      "score": 0.016393,
+      "ndcg_at_k": 1.0
+    }
+  }
+}
